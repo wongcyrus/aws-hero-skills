@@ -1,0 +1,56 @@
+name: Validate Skills
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate plugin.json and SKILL.md frontmatter
+        run: |
+          python3 - << 'EOF'
+          import json, re, sys
+          from pathlib import Path
+
+          plugin = json.loads(Path("plugin.json").read_text(encoding="utf-8"))
+          assert isinstance(plugin.get("name"), str) and plugin["name"], "plugin.json missing name"
+
+          skill_files = sorted(Path("skills").glob("*/SKILL.md"))
+          assert skill_files, "No skills/*/SKILL.md files found"
+
+          errors = []
+          for skill_md in skill_files:
+              skill_dir = skill_md.parent
+              text = skill_md.read_text(encoding="utf-8")
+              m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+              if not m:
+                  errors.append(f"{skill_md}: missing YAML frontmatter")
+                  continue
+              fm = m.group(1)
+              name_m = re.search(r"^name:\s*([a-z0-9-]+)\s*$", fm, re.M)
+              if not name_m:
+                  errors.append(f"{skill_md}: missing valid lowercase hyphenated 'name'")
+              elif name_m.group(1) != skill_dir.name:
+                  errors.append(f"{skill_md}: frontmatter name '{name_m.group(1)}' != directory '{skill_dir.name}'")
+              if not re.search(r"^description:\s*\S", fm, re.M):
+                  errors.append(f"{skill_md}: missing 'description'")
+              for rel in re.findall(r"\]\((\./[^)]+)\)", text):
+                  if not (skill_dir / rel).exists():
+                      errors.append(f"{skill_md}: broken relative link '{rel}'")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"Validated {len(skill_files)} skill(s) successfully.")
+          EOF
+      - name: Compile Python scripts and smoke-test linter
+        run: |
+          python3 -m py_compile skills/*/scripts/*.py
+          python3 skills/aws-builder-center-blog/scripts/lint_builder_center_md.py --help > /dev/null

@@ -1,0 +1,12 @@
+{
+  "name": "aws-hero-skills",
+  "author": {
+    "name": "Cyrus Wong",
+    "url": "https://github.com/wongcyrus"
+  },
+  "homepage": "https://github.com/wongcyrus/aws-hero-skills",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wongcyrus/aws-hero-skills"
+  }
+}
